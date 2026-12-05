@@ -111,7 +111,7 @@ def haversine(coord1, coord2):
     dlon = lon2 - lon1
 
     a = math.sin(dlat / 2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2)**2
-    return R * 2 * math.asin(math.sqrt(a))
+    return R * 2 * math.asin(math.sqrt(min(1.0, max(0.0, a))))
 
 
 def karayolu_mesafesi(km):
@@ -122,6 +122,11 @@ def karayolu_mesafesi(km):
 def mesafe_matrisi_olustur(koordinatlar):
     """Tüm noktalar arası mesafe matrisini oluşturur."""
     n = len(koordinatlar)
+    if not 2 <= n <= 500:
+        raise ValueError("Expected 2–500 locations")
+    for lat, lon in koordinatlar:
+        if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError("Invalid geographic coordinates")
     matris = []
 
     for i in range(n):
@@ -146,6 +151,15 @@ def tsp_coz(mesafe_matrisi):
     """OR-Tools ile en kısa rotayı bulur."""
     n = len(mesafe_matrisi)
 
+    if not 2 <= n <= 500:
+        raise ValueError("Expected 2–500 locations")
+    if any(len(row) != n for row in mesafe_matrisi):
+        raise ValueError("Distance matrix must be square")
+    if any(type(value) is not int or not 0 <= value <= 100_000_000 for row in mesafe_matrisi for value in row):
+        raise ValueError("Distances must be bounded non-negative integer meters")
+    if any(mesafe_matrisi[i][i] != 0 for i in range(n)):
+        raise ValueError("Distance matrix diagonal must be zero")
+
     manager = pywrapcp.RoutingIndexManager(n, 1, 0)
     routing = pywrapcp.RoutingModel(manager)
 
@@ -165,6 +179,9 @@ def tsp_coz(mesafe_matrisi):
     params.time_limit.FromSeconds(10)
 
     solution = routing.SolveWithParameters(params)
+
+    if solution is None:
+        raise RuntimeError("No feasible route found within the search limit")
 
     rota = []
     index = routing.Start(0)
@@ -236,7 +253,7 @@ def harita_olustur(rota, toplam_mesafe=None):
         box-shadow:0 6px 24px rgba(0,0,0,0.5); max-height:360px; overflow-y:auto;
         border:1px solid rgba(255,255,255,0.08);">
         <div style="font-size:13px; font-weight:700; margin-bottom:8px; color:#FFD700;">
-            📋 Optimum Rota</div>
+            📋 Aday Rota</div>
         {rota_html}
     </div>"""
     harita.get_root().html.add_child(folium.Element(panel))
@@ -327,7 +344,7 @@ def main():
     rota, mesafe = tsp_coz(matris)
     harita_olustur(rota, mesafe)
 
-    print("Optimum rota:")
+    print("Aday rota:")
     for i in rota:
         print("-", NOKTALAR[i]["sehir"])
     print(f"Toplam mesafe: {mesafe / 1000:.0f} km")

@@ -249,3 +249,6 @@ Bu proje,Veri Madenciliği / Optimizasyon derslerinde öğrenilen kavramların g
 ## 📜 Lisans
 
 Bu proje eğitim amaçlıdır. [MIT lisansı](LICENSE) ile açık kaynak olarak paylaşılmıştır.
+
+## Input safety
+The local CLI validates coordinate ranges, matrix size, integer distances and zero diagonal, and explicitly handles missing solutions. No login is needed because this is a local algorithm, not a multi-user web service. Do not serve generated maps containing confidential locations publicly. Validation and solver execution have not yet been independently tested.
